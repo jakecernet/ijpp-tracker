@@ -5,7 +5,6 @@ import {
 	useDeferredValue,
 	useEffect,
 	useLayoutEffect,
-	useMemo,
 	useRef,
 	useState,
 } from "react";
@@ -23,7 +22,6 @@ import {
 	Route as RouteIcon,
 	Settings2,
 	TramFront,
-	Bookmark,
 } from "lucide-react";
 import "./App.css";
 
@@ -106,6 +104,20 @@ function normalizeLayerSettings(saved, fallback) {
 		busOperators: { ...fallback.busOperators, ...busOperators },
 	};
 }
+
+/**
+ * Podpis polj vozila, ki se pokažejo na zemljevidu ali v popupu. Če se podpis
+ * seznama ni spremenil, ni treba ponovno izrisati aplikacije in zemljevida.
+ */
+const positionsSignature = (list) =>
+	list
+		.map(
+			(bus) =>
+				`${bus.gpsLocation[0]},${bus.gpsLocation[1]},${bus.heading},${bus.speed},` +
+				`${bus.tripId},${bus.lineNumber ?? bus.lineName},${bus.registrska ?? bus.vehicleId},` +
+				`${bus.stop},${bus.stopStatus},${bus.ignition}`,
+		)
+		.join("|");
 
 const normalizeTheme = (stored, fallback) =>
 	stored === "dark" || stored === "light" ? stored : fallback;
@@ -218,6 +230,7 @@ function AppShell() {
 	}, [setUserLocation]);
 
 	const lastBusPositions = useRef({ lpp: [], ijpp: [] });
+	const lastPositionsSignature = useRef("");
 	usePolling(
 		async () => {
 			const [lpp, ijpp] = await Promise.all([
@@ -227,10 +240,15 @@ function AppShell() {
 			if (!lpp && !ijpp) return;
 			if (lpp) lastBusPositions.current.lpp = lpp;
 			if (ijpp) lastBusPositions.current.ijpp = ijpp;
-			setGpsPositions([
+			const positions = [
 				...lastBusPositions.current.lpp,
 				...lastBusPositions.current.ijpp,
-			]);
+			];
+			// Pozicije se med osvežitvami pogosto ne spremenijo (npr. IJPP).
+			const signature = positionsSignature(positions);
+			if (signature === lastPositionsSignature.current) return;
+			lastPositionsSignature.current = signature;
+			setGpsPositions(positions);
 		},
 		isOnMapTab ? POSITIONS_POLL_MS : POSITIONS_POLL_BACKGROUND_MS,
 		isOnMapTab || isOnLinesTab,

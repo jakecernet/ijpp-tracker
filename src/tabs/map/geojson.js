@@ -9,12 +9,7 @@ import {
 	marpromLineIconId,
 	MARPROM_LINE_COLOR,
 } from "./lineColors";
-import {
-	getStopCoord,
-	parseTrainCoord,
-	stopsToFeatures,
-	toGeoJSONPoints,
-} from "./utils";
+import { getStopCoord, stopsToFeatures, toGeoJSONPoints } from "./utils";
 
 /** Ali izbrana vožnja pripada vlaku (SŽ)? */
 export function isTrainRoute(vehicle) {
@@ -103,14 +98,7 @@ export function buildBusStopsGeoJSON(busStops) {
 		busStops,
 		(stop) => stop?.gpsLocation,
 		(stop) => ({
-			id:
-				stop?.ijppID ??
-				stop?.refID ??
-				stop?.ref_id ??
-				stop?.id ??
-				stop?.name,
 			name: stop?.name,
-			icon: "bus-stop",
 			ref_id: stop?.ref_id ?? stop?.refID ?? null,
 			gtfs_id: stop?.gtfs_id ?? null,
 			ijpp_id: stop?.ijpp_id ?? null,
@@ -121,62 +109,63 @@ export function buildBusStopsGeoJSON(busStops) {
 }
 
 export function buildTrainStopsGeoJSON(trainStops) {
-	return toGeoJSONPoints(trainStops, getStopCoord, (stop, coord) => ({
-		id: stop?.stopId ?? stop?.id ?? stop?.name,
+	return toGeoJSONPoints(trainStops, getStopCoord, (stop) => ({
 		name: stop?.name ?? "",
 		stopId: stop?.stopId ?? null,
-		icon: "train-stop",
-		lat: coord?.[0] ?? null,
-		lon: coord?.[1] ?? null,
 	}));
 }
 
 /**
- * Vlaki na trenutni čas: pozicijo interpoliramo po njihovi poti, zato je to
- * mogoče klicati vsako sekundo brez nalaganja novih podatkov.
+ * Animator vlakov: statične lastnosti (relacija, JSON.stringify postaj ...)
+ * izračuna enkrat na seznam vlakov, vrnjena funkcija pa za dani čas samo še
+ * interpolira pozicijo in smer po poti vlaka. Zato jo je poceni klicati
+ * vsako sekundo brez nalaganja novih podatkov.
+ *
+ * @returns {(now?: number) => GeoJSON.FeatureCollection}
  */
-export function buildTrainsGeoJSON(
-	trains,
-	now = Date.now(),
-	onlyTripId = null,
-) {
-	const list = onlyTripId
-		? (trains || []).filter((train) => train.tripId === onlyTripId)
-		: trains || [];
-
-	const positioned = [];
-	for (const train of list) {
-		const live = getInterpolatedPosition(train.path, now);
-		positioned.push({
-			...train,
-			gpsLocation: live?.coord ?? train.gpsLocation,
-			bearing: live?.bearing ?? 0,
+export function createTrainsAnimator(trains, onlyTripId = null) {
+	const items = [];
+	for (const train of trains || []) {
+		if (onlyTripId && train.tripId !== onlyTripId) continue;
+		items.push({
+			train,
+			props: {
+				id: train.tripId,
+				relation: [train.from?.name, train.to?.name]
+					.filter(Boolean)
+					.join(" - "),
+				fromStation: train.from?.name,
+				toStation: train.to?.name,
+				departure: train.departure,
+				arrival: train.arrival,
+				icon: "train",
+				brand: "sz",
+				tripId: train.tripId ?? null,
+				tripShort: train.tripShort ?? null,
+				realTime: train.realtime ?? false,
+				from: JSON.stringify(train.from ?? null),
+				to: JSON.stringify(train.to ?? null),
+				delay: train.delay ?? 0,
+			},
 		});
 	}
 
-	return toGeoJSONPoints(
-		positioned,
-		(train) => parseTrainCoord(train?.gpsLocation),
-		(train) => ({
-			id: train?.tripId,
-			relation: [train?.from?.name, train?.to?.name]
-				.filter(Boolean)
-				.join(" - "),
-			fromStation: train?.from?.name,
-			toStation: train?.to?.name,
-			departure: train?.departure,
-			arrival: train?.arrival,
-			icon: "train",
-			brand: "sz",
-			tripId: train?.tripId ?? null,
-			tripShort: train?.tripShort ?? null,
-			realTime: train?.realtime ?? false,
-			from: JSON.stringify(train?.from ?? null),
-			to: JSON.stringify(train?.to ?? null),
-			bearing: train?.bearing ?? 0,
-			delay: train?.delay ?? 0,
-		}),
-	);
+	return (now = Date.now()) => {
+		const features = [];
+		for (const { train, props } of items) {
+			const live = getInterpolatedPosition(train.path, now);
+			const coord = live?.coord ?? train.gpsLocation; // [lon, lat]
+			if (!Array.isArray(coord)) continue;
+			const [lng, lat] = coord;
+			if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+			features.push({
+				type: "Feature",
+				geometry: { type: "Point", coordinates: [lng, lat] },
+				properties: { ...props, bearing: live?.bearing ?? 0 },
+			});
+		}
+		return { type: "FeatureCollection", features };
+	};
 }
 
 const isCoordPair = (coord) => Array.isArray(coord) && coord.length >= 2;

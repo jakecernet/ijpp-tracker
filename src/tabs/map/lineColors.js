@@ -3,8 +3,8 @@ import lineColors from "./colors.json";
 
 const DEFAULT_LINE_COLOR = "#4caf50"; // = BRAND_COLORS.lpp.fill
 
-export const LINE_ICON_PREFIX = "lpp-line:";
-export const MARPROM_LINE_ICON_PREFIX = "marprom-line:";
+const LINE_ICON_PREFIX = "lpp-line:";
+const MARPROM_LINE_ICON_PREFIX = "marprom-line:";
 export const MARPROM_LINE_COLOR = "#f44336";
 
 const normalize = (line) => String(line ?? "").trim().toUpperCase();
@@ -20,7 +20,7 @@ export const lineIconId = (lineNumber) =>
 export const marpromLineIconId = (lineNumber) =>
 	MARPROM_LINE_ICON_PREFIX + normalize(lineNumber);
 
-// Krog je enak polmeru "halo" kroga (ICON_SIZE_BY_LAYER * 72 px ≈ HALO_RADIUS),
+// Krog je enak polmeru "halo" kroga (VEHICLE_ICON_SIZE * 72 px ≈ HALO_RADIUS),
 // da se puščica smeri prilega.
 const SIZE = 160;
 const RADIUS = 72;

@@ -44,6 +44,11 @@ function decodeIcon(src) {
 	return decodedIcons.get(src);
 }
 
+/** Začne dekodirati ikone vnaprej (vzporedno z nalaganjem sloga zemljevida). */
+export function preloadIcons(iconSources) {
+	for (const { image } of iconSources) decodeIcon(image);
+}
+
 export async function ensureIcons(map, iconSources) {
 	await Promise.all(
 		iconSources.map(async ({ id, image }) => {
@@ -63,7 +68,7 @@ export async function ensureIcons(map, iconSources) {
  * Extract coordinates from a stop object with various possible formats.
  * @returns [lat, lon] or null if invalid.
  */
-export function extractStopCoord(stop) {
+function extractStopCoord(stop) {
 	if (!stop) return null;
 
 	// Try gpsLocation array first
@@ -95,7 +100,7 @@ export function extractStopCoord(stop) {
 /**
  * Get stop name from various possible property names.
  */
-export function extractStopName(stop) {
+function extractStopName(stop) {
 	return (
 		stop?.name ||
 		stop?.stop_name ||

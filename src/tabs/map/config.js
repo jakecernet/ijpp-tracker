@@ -4,8 +4,6 @@ import nomagoPNG from "../../img/nomago.png";
 import marpromPNG from "../../img/marprom.png";
 import murskaPNG from "../../img/murska.png";
 import kranjPNG from "../../img/kranj.png";
-import busStopPNG from "../../img/routeStop2.png";
-import trainStopPNG from "../../img/trainStop.png";
 import szPNG from "../../img/sz.png";
 
 export const DEFAULT_CENTER = [46.0569, 14.5058];
@@ -18,20 +16,26 @@ export const OSM_STYLE_LIGHT = {
 			type: "raster",
 			tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
 			tileSize: 256,
+			maxzoom: 19, // OSM nima ploščic za višji zoom; dlje se ploščice samo povečajo
 			attribution:
 				'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
 		},
 	},
 	glyphs: "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf",
-	layers: [{ id: "osm", type: "raster", source: "osm" }],
+	layers: [
+		{
+			id: "osm",
+			type: "raster",
+			source: "osm",
+			paint: { "raster-fade-duration": 0 },
+		},
+	],
 };
 
 export const OSM_STYLE_DARK =
 	"https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json?key=cb1_31r1_1_de984037cd54e589a6e6ce68";
 
 export const ICON_SOURCES = [
-	{ id: "bus-stop", image: busStopPNG },
-	{ id: "train-stop", image: trainStopPNG },
 	{ id: "train", image: szPNG },
 	{ id: "arriva", image: arrivaPNG },
 	{ id: "lpp", image: lppPNG },
@@ -56,19 +60,13 @@ export const zoomRamp = (...stops) => [
 	...stops.flat(),
 ];
 
-export const ICON_SIZE_BY_LAYER = {
-	buses: zoomRamp([10, 0.2], [13, 0.25], [15, 0.31], [17, 0.36]),
-	busStops: zoomRamp([10, 0.28], [13, 0.36], [15, 0.44], [17, 0.52]),
-	trainPositions: zoomRamp([10, 0.2], [13, 0.25], [15, 0.31], [17, 0.36]),
-	trainStops: zoomRamp([10, 0.28], [13, 0.36], [15, 0.44], [17, 0.52]),
-};
-
-export const ICON_ANCHOR_BY_LAYER = {
-	buses: "center",
-	busStops: "bottom",
-	trainPositions: "center",
-	trainStops: "bottom",
-};
+/** Velikost ikone vozila (avtobus, vlak) glede na zoom. */
+export const VEHICLE_ICON_SIZE = zoomRamp(
+	[10, 0.2],
+	[13, 0.25],
+	[15, 0.31],
+	[17, 0.36],
+);
 
 export const BRAND_COLORS = {
 	arriva: { fill: "#5bc0ff", stroke: "#0091ea" },

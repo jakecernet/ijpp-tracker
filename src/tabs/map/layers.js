@@ -1,8 +1,7 @@
 import {
 	zoomRamp,
 	CLUSTER_CONFIG,
-	ICON_SIZE_BY_LAYER,
-	ICON_ANCHOR_BY_LAYER,
+	VEHICLE_ICON_SIZE,
 	BRAND_COLORS,
 	HALO_RADIUS,
 	HALO_ARROW_SIZE,
@@ -122,7 +121,7 @@ export function updateTripOverlay(
 	if (stopsSrc?.setData) stopsSrc.setData(stopsData);
 }
 
-export function registerHaloLayer(map, prefix) {
+function registerHaloLayer(map, prefix) {
 	const id = `${prefix}-halo`;
 	if (map.getLayer(id)) return;
 
@@ -147,14 +146,14 @@ export function registerHaloLayer(map, prefix) {
 
 // Puščica smeri vožnje: SDF ikona (barva po operaterju), vrtimo jo po
 // `heading` (avtobusi) oziroma `bearing` (vlaki). Brez znane smeri je ni.
-export const ARROW_ICON_ID = "heading-arrow";
+const ARROW_ICON_ID = "heading-arrow";
 const HEADING_EXPR = [
 	"to-number",
 	["coalesce", ["get", "bearing"], ["get", "heading"]],
 	-1,
 ];
 
-export function ensureArrowIcon(map) {
+function ensureArrowIcon(map) {
 	if (map.hasImage(ARROW_ICON_ID)) return;
 	const size = 144;
 	const c = size / 2;
@@ -179,7 +178,7 @@ export function ensureArrowIcon(map) {
 	map.addImage(ARROW_ICON_ID, data, { sdf: true, pixelRatio: 2 });
 }
 
-export function registerArrowLayer(map, prefix) {
+function registerArrowLayer(map, prefix) {
 	const id = `${prefix}-arrow`;
 	if (map.getLayer(id)) return;
 	ensureArrowIcon(map);
@@ -227,12 +226,14 @@ function setBlobData(source, id, data) {
 	if (previous) setTimeout(() => URL.revokeObjectURL(previous), 30000);
 }
 
-function ensureSource(map, id, data, cluster, radius, maxZoom) {
+// Viri so ob postavitvi prazni; podatke vanje potisne komponenta (le ko so
+// potrebni), zato jih ni treba pošiljati workerju dvakrat.
+function ensureSource(map, id, { radius, maxZoom }) {
 	if (map.getSource(id)) return;
 	map.addSource(id, {
 		type: "geojson",
-		data: BLOB_SOURCES.has(id) ? EMPTY_FEATURES : data,
-		cluster,
+		data: EMPTY_FEATURES,
+		cluster: true,
 		clusterRadius: radius,
 		clusterMaxZoom: maxZoom,
 	});
@@ -274,11 +275,9 @@ function ensureClusterLayers(map, id, color) {
 	}
 }
 
-function ensurePointLayer(map, id, iconSize, anchor) {
+// Vozila (avtobusi, vlaki) so vedno vidna in nad ostalim.
+function ensureVehicleLayer(map, id) {
 	if (map.getLayer(`${id}-points`)) return;
-
-	// Vehicle layers (buses, trains) should always show on top
-	const isVehicle = id === "buses" || id === "trainPositions";
 
 	map.addLayer({
 		id: `${id}-points`,
@@ -287,11 +286,11 @@ function ensurePointLayer(map, id, iconSize, anchor) {
 		filter: ["!", ["has", "point_count"]],
 		layout: {
 			"icon-image": ["get", "icon"],
-			"icon-allow-overlap": isVehicle,
-			"icon-ignore-placement": isVehicle,
-			"icon-size": iconSize,
-			"icon-anchor": anchor,
-			"symbol-sort-key": isVehicle ? 1 : 0,
+			"icon-allow-overlap": true,
+			"icon-ignore-placement": true,
+			"icon-size": VEHICLE_ICON_SIZE,
+			"icon-anchor": "center",
+			"symbol-sort-key": 1,
 		},
 	});
 }
@@ -432,26 +431,14 @@ function registerClusterInteraction(map, prefix) {
 	});
 }
 
-export function setupSourcesAndLayers(map, dataBySource) {
+export function setupSourcesAndLayers(map) {
 	Object.entries(CLUSTER_CONFIG).forEach(([id, config]) => {
-		ensureSource(
-			map,
-			id,
-			dataBySource[id],
-			true,
-			config.radius,
-			config.maxZoom,
-		);
+		ensureSource(map, id, config);
 		ensureClusterLayers(map, id, config.color);
 		if (id === "busStops" || id === "trainStops") {
 			ensureStopCircleLayer(map, id);
 		} else {
-			ensurePointLayer(
-				map,
-				id,
-				ICON_SIZE_BY_LAYER[id],
-				ICON_ANCHOR_BY_LAYER[id],
-			);
+			ensureVehicleLayer(map, id);
 			registerHaloLayer(map, id);
 			registerArrowLayer(map, id);
 		}

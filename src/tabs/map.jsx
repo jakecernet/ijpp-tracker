@@ -15,8 +15,8 @@ import {
 	buildBusesGeoJSON,
 	buildBusStopsGeoJSON,
 	buildTripOverlay,
-	buildTrainsGeoJSON,
 	buildTrainStopsGeoJSON,
+	createTrainsAnimator,
 	isTrainRoute,
 } from "./map/geojson";
 import { registerMapInteractions } from "./map/interactions";
@@ -33,14 +33,21 @@ import {
 import MapSearch from "./map/MapSearch.jsx";
 import { registerLineIconGenerator } from "./map/lineColors";
 import { busPopupProps, hasRoute } from "./map/search";
-import { ensureIcons } from "./map/utils";
+import { ensureIcons, preloadIcons } from "./map/utils";
 import RouteTab from "./route.jsx";
 
 maplibregl.setWorkerUrl(maplibreWorkerUrl);
+// Ikone se dekodirajo, medtem ko se zemljevid in slog še nalagata.
+preloadIcons(ICON_SOURCES);
 
 const PROVIDER_PREFIXES = ["ijpp", "lpp", "sz"];
 const ROUTE_DRAWER_PEEK_HEIGHT = 140;
-const EMPTY_COLLECTION = { type: "FeatureCollection", features: [] };
+const MIN_ZOOM = 6; // Slovenija s sosedi; nižje ni nič za pokazati
+const MAX_PIXEL_RATIO = 2; // 3x zasloni bi sicer risali ~2,25x več pikslov
+
+// Vlak v sekundi prevozi do ~40 m; pri nizkem zoomu je to manj kot piksel,
+// zato pozicij ne osvežujemo vsako sekundo.
+const trainTickMs = (zoom) => (zoom >= 11 ? 1000 : zoom >= 9 ? 3000 : 6000);
 
 const FIT_OPTIONS = {
 	padding: {
@@ -56,13 +63,18 @@ const FIT_OPTIONS = {
 const getMapStyle = (theme) =>
 	theme === "dark" ? OSM_STYLE_DARK : OSM_STYLE_LIGHT;
 
-/** Ikone, viri in sloji - po vsaki (ponovni) naložitvi sloga. */
-async function setupMapContent(map, data) {
+/**
+ * Ikone, (prazni) viri in sloji - po vsaki (ponovni) naložitvi sloga.
+ * Vrne false, če je bil zemljevid ali slog medtem zamenjan (`isCurrent`).
+ */
+async function setupMapContent(map, isCurrent) {
 	await ensureIcons(map, ICON_SOURCES);
-	setupSourcesAndLayers(map, data);
+	if (!isCurrent()) return false;
+	setupSourcesAndLayers(map);
 	PROVIDER_PREFIXES.forEach((prefix) =>
 		setupTripOverlay(map, prefix, BRAND_COLOR_EXPR),
 	);
+	return true;
 }
 
 /** Stabilen ključ izbrane vožnje (za odpiranje spodnjega lista). */
@@ -103,6 +115,10 @@ const MapTab = memo(function MapTab({
 		userLocation || activeStation?.coordinates || DEFAULT_CENTER,
 	);
 	const appliedThemeRef = useRef(mapTheme);
+	// Zadnji podatki, poslani posameznemu viru (po menjavi sloga se ponastavi).
+	const pushedRef = useRef({});
+	// Poveča se ob menjavi sloga; zastareli async postavitvi tako ne posegata v nov slog.
+	const styleEpochRef = useRef(0);
 	const pendingFitRef = useRef(null);
 	const fittedKeyRef = useRef(null);
 
@@ -147,15 +163,6 @@ const MapTab = memo(function MapTab({
 		() => buildTrainStopsGeoJSON(trainStops),
 		[trainStops],
 	);
-
-	// Ob (ponovni) postavitvi slojev potrebujemo trenutne podatke.
-	const dataRef = useRef({});
-	dataRef.current = {
-		buses: busesGeoJSON,
-		busStops: busStopsGeoJSON,
-		trainPositions: EMPTY_COLLECTION, // animacija jih takoj nadomesti
-		trainStops: trainStopsGeoJSON,
-	};
 
 	const handlersRef = useRef({});
 	const interactionsRef = useRef(null);
@@ -227,7 +234,14 @@ const MapTab = memo(function MapTab({
 				],
 				zoom: DEFAULT_ZOOM,
 				attributionControl: true,
+				minZoom: MIN_ZOOM,
 				maxZoom: 22,
+				renderWorldCopies: false,
+				fadeDuration: 0, // ikone vozil se ob osvežitvi ne prelivajo
+				pixelRatio: Math.min(
+					window.devicePixelRatio || 1,
+					MAX_PIXEL_RATIO,
+				),
 			});
 		} catch (error) {
 			console.error("Failed to initialize map:", error);
@@ -257,15 +271,26 @@ const MapTab = memo(function MapTab({
 
 		registerLineIconGenerator(map);
 
-		map.on("load", async () => {
-			await setupMapContent(map, dataRef.current);
-			if (mapRef.current !== map) return; // odstranjen med nalaganjem
-			// Poslušalce registriramo ENKRAT - preživijo menjavo sloga.
-			registerClusterInteractions(map);
-			interactionsRef.current = registerMapInteractions(
+		// `style.load` (ne `load`): sloje postavimo, takoj ko je slog razčlenjen,
+		// ne šele po prvih ploščicah podlage. Velja za začetni slog in za menjavo teme.
+		let interactionsRegistered = false;
+		map.on("style.load", async () => {
+			const epoch = styleEpochRef.current;
+			const ready = await setupMapContent(
 				map,
-				() => handlersRef.current,
+				() => mapRef.current === map && styleEpochRef.current === epoch,
 			);
+			if (!ready) return;
+			pushedRef.current = {}; // viri so novi in prazni
+			// Poslušalce registriramo ENKRAT - preživijo menjavo sloga.
+			if (!interactionsRegistered) {
+				interactionsRegistered = true;
+				registerClusterInteractions(map);
+				interactionsRef.current = registerMapInteractions(
+					map,
+					() => handlersRef.current,
+				);
+			}
 			setIsMapLoaded(true);
 		});
 
@@ -283,12 +308,10 @@ const MapTab = memo(function MapTab({
 			return;
 
 		appliedThemeRef.current = mapTheme;
+		styleEpochRef.current += 1;
 		setIsMapLoaded(false);
-		map.once("style.load", async () => {
-			await setupMapContent(map, dataRef.current);
-			if (mapRef.current === map) setIsMapLoaded(true);
-		});
-		map.setStyle(getMapStyle(mapTheme));
+		// Brez diffa: razlika bi odstranila naše vire in sloje in `style.load` ne bi sprožila.
+		map.setStyle(getMapStyle(mapTheme), { diff: false });
 	}, [mapTheme, isMapLoaded]);
 
 	// Skrit zavihek ima velikost 0: ob vrnitvi popravimo velikost in izvedemo zamaknjen fitBounds.
@@ -306,47 +329,74 @@ const MapTab = memo(function MapTab({
 		return () => cancelAnimationFrame(frame);
 	}, [isActive, isMapLoaded]);
 
-	// --- Zemljevid: podatki (vsak vir posebej, da posodobitev avtobusov
-	// ne pošilja znova 11.000+ postaj v worker) ---------------------------------
+	// --- Zemljevid: podatki --------------------------------------------------------
+	// Vsak vir posebej (posodobitev avtobusov ne pošilja znova 11.000+ postaj v
+	// worker), in le kadar je to smiselno: zemljevid je viden (skrit zavihek se
+	// ob vrnitvi osveži z zadnjimi podatki), sloj je vklopljen, podatki pa so
+	// se od zadnjega pošiljanja dejansko spremenili.
+
+	const pushSource = useCallback((id, data) => {
+		const map = mapRef.current;
+		if (!map || pushedRef.current[id] === data) return;
+		pushedRef.current[id] = data;
+		updateSourceData(map, id, data);
+	}, []);
+
+	const canSync = isMapLoaded && isActive;
+	const { buses: busesVisible, busStops: busStopsVisible } =
+		effectiveVisibility;
+	const trainStopsVisible = effectiveVisibility.trainStops;
 
 	useEffect(() => {
-		if (isMapLoaded)
-			updateSourceData(mapRef.current, "buses", busesGeoJSON);
-	}, [busesGeoJSON, isMapLoaded]);
+		if (canSync && busesVisible) pushSource("buses", busesGeoJSON);
+	}, [canSync, busesVisible, busesGeoJSON, pushSource]);
 
 	useEffect(() => {
-		if (isMapLoaded)
-			updateSourceData(mapRef.current, "busStops", busStopsGeoJSON);
-	}, [busStopsGeoJSON, isMapLoaded]);
+		if (canSync && busStopsVisible) pushSource("busStops", busStopsGeoJSON);
+	}, [canSync, busStopsVisible, busStopsGeoJSON, pushSource]);
 
 	useEffect(() => {
-		if (isMapLoaded) {
-			updateSourceData(mapRef.current, "trainStops", trainStopsGeoJSON);
+		if (canSync && trainStopsVisible) {
+			pushSource("trainStops", trainStopsGeoJSON);
 		}
-	}, [trainStopsGeoJSON, isMapLoaded]);
+	}, [canSync, trainStopsVisible, trainStopsGeoJSON, pushSource]);
 
-	// Vlaki: pozicijo interpoliramo vsako sekundo neposredno v viru zemljevida,
-	// brez React stanja (prej je to ponovno izrisalo celotno aplikacijo).
+	// Vlaki: pozicijo interpoliramo neposredno v viru zemljevida, brez React
+	// stanja. Osvežujemo le viden sloj, s frekvenco glede na zoom, ne med
+	// premikanjem kamere (takrat bi worker predelal vir sredi geste).
 	const onlyTripId = routeMode ? (selectedVehicle?.tripId ?? null) : null;
 	const trainsVisible = effectiveVisibility.trainPositions;
 	useEffect(() => {
 		const map = mapRef.current;
-		if (!map || !isMapLoaded) return;
+		if (!map || !canSync || !trainsVisible) return;
 
+		const frame = createTrainsAnimator(trains, onlyTripId);
 		const render = () =>
-			updateSourceData(
-				map,
-				"trainPositions",
-				buildTrainsGeoJSON(trains, Date.now(), onlyTripId),
-			);
+			updateSourceData(map, "trainPositions", frame(Date.now()));
 		render();
+		if (!trains?.length) return;
 
-		if (!isActive || !trainsVisible || !trains?.length) return;
-		const timer = setInterval(() => {
-			if (!document.hidden) render();
-		}, 1000);
-		return () => clearInterval(timer);
-	}, [trains, isMapLoaded, isActive, trainsVisible, onlyTripId]);
+		let timer = null;
+		const schedule = () => {
+			clearTimeout(timer);
+			timer = setTimeout(tick, trainTickMs(map.getZoom()));
+		};
+		const tick = () => {
+			if (!document.hidden && !map.isMoving()) render();
+			schedule();
+		};
+		const onMoveEnd = () => {
+			render();
+			schedule();
+		};
+
+		schedule();
+		map.on("moveend", onMoveEnd);
+		return () => {
+			clearTimeout(timer);
+			map.off("moveend", onMoveEnd);
+		};
+	}, [trains, canSync, trainsVisible, onlyTripId]);
 
 	useEffect(() => {
 		const map = mapRef.current;

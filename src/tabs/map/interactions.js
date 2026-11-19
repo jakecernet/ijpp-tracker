@@ -41,18 +41,22 @@ const setPointerCursor = (map, layerId) => {
  *   poslušalcev ni treba ponovno registrirati, ko se props komponente spremenijo)
  */
 export function registerMapInteractions(map, getHandlers) {
-	let current = null; // { popup, restoreZoom: boolean }
+	let current = null; // { popup, previousZoom, restoreZoom: boolean }
 
 	/** Odpre popup (zapre prejšnjega) in ob zaprtju povrne zoom. */
 	function openPopup(lngLat, html, onAction) {
-		current?.popup.remove();
+		// Zamenjava popupa ne vrača zooma; novi popup si zapomni izvirni zoom.
+		const previousZoom = current?.previousZoom ?? map.getZoom();
+		if (current) {
+			current.restoreZoom = false;
+			current.popup.remove();
+		}
 
-		const previousZoom = map.getZoom();
 		const popup = new maplibregl.Popup({ closeButton: false })
 			.setLngLat(lngLat)
 			.setHTML(html)
 			.addTo(map);
-		const state = { popup, restoreZoom: true };
+		const state = { popup, previousZoom, restoreZoom: true };
 		current = state;
 
 		const element = popup.getElement();
@@ -80,12 +84,8 @@ export function registerMapInteractions(map, getHandlers) {
 
 		popup.on("close", () => {
 			if (current === state) current = null;
-			if (state.restoreZoom) {
-				map.flyTo({
-					center: map.getCenter(),
-					zoom: previousZoom,
-					duration: 1000,
-				});
+			if (state.restoreZoom && map.getZoom() !== previousZoom) {
+				map.flyTo({ zoom: previousZoom, duration: 1000 });
 			}
 		});
 

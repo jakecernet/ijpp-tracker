@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
-import { BusFrontIcon, Heart, TrainFrontIcon, LocateFixedIcon } from "lucide-react";
+import { BusFrontIcon, Heart, TrainFrontIcon } from "lucide-react";
 import { List } from "react-window";
 import SubTabs from "../components/SubTabs";
 import { useSwipeTabs } from "../hooks/useSwipeTabs";
