@@ -127,7 +127,11 @@ const systemTheme = () =>
 		? "dark"
 		: "light";
 
-const FALLBACK = <div className="suspense-fallback">Nalaganje...</div>;
+const FALLBACK = (
+	<div className="suspense-fallback" role="status" aria-label="Nalaganje">
+		<span className="spinner spinner--lg" />
+	</div>
+);
 
 const NAV_PATHS = ["/map", "/stations", "/lines", "/settings"];
 
@@ -290,17 +294,12 @@ function AppShell() {
 			),
 		]);
 		setSzArrivals(value(3));
+		setArrivalsLoading(false);
 	}, [lppId, ijppId, extraId, szId]);
 
 	useEffect(() => {
-		let current = true;
 		setArrivalsLoading(true);
-		loadArrivals().finally(() => {
-			if (current) setArrivalsLoading(false);
-		});
-		return () => {
-			current = false;
-		};
+		loadArrivals();
 	}, [loadArrivals]);
 
 	usePolling(loadArrivals, ARRIVALS_POLL_MS, isOnLinesTab);

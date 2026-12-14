@@ -222,7 +222,7 @@ function isValidCoord([lon, lat]) {
 }
 
 /** Dekodira polyline v [lon, lat]. Če je videti neveljaven, poskusi precision + 1. */
-export function decodePolylineToPoints(str, precision) {
+function decodePolylineToPoints(str, precision) {
 	if (!str || typeof str !== "string") return [];
 	let pts = decodePolylineOnce(str, precision);
 	const first = pts[0];
@@ -342,6 +342,10 @@ const fetchLPPPositions = async () => {
 	}
 };
 
+// Celebus vozi pod blagovno znamko Nomago.
+const normalizeIjppOperator = (name) =>
+	name === "CELEBUS/Nomago" ? "Nomago d.o.o." : name;
+
 /** Pozicije ostalih (IJPP) avtobusov, brez LPP in SŽ. Ob napaki `undefined`. */
 const fetchIJPPPositions = async () => {
 	try {
@@ -363,7 +367,7 @@ const fetchIJPPPositions = async () => {
 			})
 			.map((vehicle) => ({
 				gpsLocation: [vehicle.lat, vehicle.lon],
-				operator: vehicle.vehicle?.operator_name == "CELEBUS/Nomago" ? "Nomago d.o.o." : vehicle.vehicle?.operator_name,
+				operator: normalizeIjppOperator(vehicle.vehicle?.operator_name),
 				lineName: vehicle.trip_headsign,
 				tripId: vehicle.trip_id,
 				vehicleId: vehicle.vehicle?.id,
@@ -510,12 +514,12 @@ export function getInterpolatedPosition(path, now) {
 /** Podrobnosti IJPP vožnje. */
 const fetchIJPPTrip = async (trip) => {
 	if (!trip) return null;
-	const tripId = trip.tripId || trip;
-	const operator =
-		(typeof trip === "object" && (trip.operatorName || trip.operator)) ||
-		"";
+	const isObject = typeof trip === "object";
+	const tripId = isObject ? trip.tripId : trip;
+	if (!tripId) return null;
+	const operator = (isObject && (trip.operatorName || trip.operator)) || "";
 
-	return loadRoute(tripId, async () => {
+	return loadRoute(`ijpp:${tripId}`, async () => {
 		try {
 			const [raw, geometry] = await Promise.all([
 				fetchJson(`${ijppRouteLink}${tripId}?date=${localDateKey()}`),
@@ -613,28 +617,27 @@ const loadLppPoints = async (routeId, tripId) => {
 const fetchLppRoute = async (lppRoute) => {
 	if (!lppRoute) return null;
 
+	const { tripId } = lppRoute;
 	return loadRoute(
-		lppRoute.tripId,
+		tripId ? `lpp:${tripId}` : null,
 		async () => {
 			try {
 				const [raw, geometry] = await Promise.all([
-					fetchJson(lppRouteLink + lppRoute.tripId),
-					fetchLppPoints(
-						lppRoute.lineId || lppRoute.routeId,
-						lppRoute.tripId,
-					),
+					// Brez ID-ja vožnje (npr. shranjena linija) naložimo samo geometrijo.
+					tripId ? fetchJson(lppRouteLink + tripId) : null,
+					fetchLppPoints(lppRoute.lineId || lppRoute.routeId, tripId),
 				]);
 
 				return {
 					isLPP: true,
 					isSZ: false,
 					fetchedAt: Date.now(),
-					tripId: lppRoute.tripId || "",
+					tripId,
 					tripName: lppRoute.lineName || lppRoute.tripName || "",
 					lineNumber: lppRoute.lineNumber || lppRoute.routeName || "",
 					operator:
 						"Javno podjetje Ljubljanski potniški promet d.o.o.",
-					stops: Array.isArray(raw.data)
+					stops: Array.isArray(raw?.data)
 						? raw.data.map((stop) => ({
 								name: stop.name || "",
 								stopId: stop.station_code || "",
@@ -672,7 +675,7 @@ const toSzStop = (place) => ({
 const fetchSzTrip = async (tripId) => {
 	if (!tripId) return null;
 
-	return loadRoute(tripId, async () => {
+	return loadRoute(`sz:${tripId}`, async () => {
 		try {
 			const fetched = await fetchJson(szRouteLink + tripId);
 			const leg = Array.isArray(fetched?.legs) ? fetched.legs[0] : null;

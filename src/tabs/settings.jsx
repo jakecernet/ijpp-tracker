@@ -2,6 +2,11 @@ import { memo, useId, useState } from "react";
 import { usePersistentState } from "../hooks/usePersistentState";
 import { useSwipeTabs } from "../hooks/useSwipeTabs";
 import {
+	DEFAULT_STATION_RADIUS,
+	STATION_RADIUS_KEY,
+	normalizeStationRadius,
+} from "../utils/stationRadius";
+import {
 	clearLppRoutes,
 	clearStops,
 	downloadLppRoutes,
@@ -9,8 +14,6 @@ import {
 	getLppRoutesInfo,
 	getStopsInfo,
 } from "../utils/offlineData";
-
-const DEFAULT_RADIUS = { busRadius: 5, szRadius: 20 };
 
 const MARKER_OPTIONS = [
 	["buses", "Avtobusi"],
@@ -192,8 +195,9 @@ const SettingsTab = ({
 	onSwipeEdge,
 }) => {
 	const [radius, setRadius] = usePersistentState(
-		"stationRadius",
-		DEFAULT_RADIUS,
+		STATION_RADIUS_KEY,
+		DEFAULT_STATION_RADIUS,
+		{ normalize: normalizeStationRadius },
 	);
 
 	const swipe = useSwipeTabs({

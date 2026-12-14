@@ -1,6 +1,17 @@
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
-import { BusFrontIcon, Heart, TrainFrontIcon } from "lucide-react";
+import {
+	BusFrontIcon,
+	Heart,
+	HeartOff,
+	LocateFixedIcon,
+	MapPinOff,
+	Search,
+	SearchX,
+	SquareText,
+	TrainFrontIcon,
+} from "lucide-react";
 import { List } from "react-window";
+import EmptyState from "../components/EmptyState";
 import SubTabs from "../components/SubTabs";
 import { useSwipeTabs } from "../hooks/useSwipeTabs";
 import { useElementHeight } from "../hooks/useElementHeight";
@@ -12,9 +23,13 @@ import {
 	getStationId,
 	getStationKind,
 } from "../utils/likes";
+import {
+	DEFAULT_STATION_RADIUS,
+	STATION_RADIUS_KEY,
+	normalizeStationRadius,
+} from "../utils/stationRadius";
 
 const STATION_SEARCH_KEY = "stationSearchTerm";
-const DEFAULT_RADIUS = { busRadius: 5, szRadius: 20 }; // km
 const SEARCH_DEBOUNCE_MS = 300;
 const MIN_ALL_SEARCH_LENGTH = 3;
 const MIN_LIST_HEIGHT = 200;
@@ -24,9 +39,9 @@ const MAX_ROUTE_BADGES = 5;
 const ROW_GAP = 8;
 
 const STATION_TABS = [
-	["nearMe", "V bližini", "LocateFixedIcon" ],
-	["all", "Vse", "SquareText"],
-	["liked", "Priljubljene", "Heart"],
+	["nearMe", "V bližini", LocateFixedIcon],
+	["all", "Vse", SquareText],
+	["liked", "Priljubljene", Heart],
 ];
 const STATION_TAB_IDS = STATION_TABS.map(([id]) => id);
 
@@ -193,7 +208,11 @@ const StationsTab = ({
 	});
 	const [likedStations, toggleLikedStation] =
 		useLikedList(LIKED_STATIONS_KEY);
-	const [radius] = usePersistentState("stationRadius", DEFAULT_RADIUS);
+	const [radius] = usePersistentState(
+		STATION_RADIUS_KEY,
+		DEFAULT_STATION_RADIUS,
+		{ normalize: normalizeStationRadius },
+	);
 	const [listRef, measuredHeight] = useElementHeight(400);
 	const listHeight = Math.max(MIN_LIST_HEIGHT, measuredHeight);
 
@@ -217,8 +236,7 @@ const StationsTab = ({
 	);
 
 	const nearMeEntries = useMemo(() => {
-		const busMax = radius?.busRadius ?? DEFAULT_RADIUS.busRadius;
-		const szMax = radius?.szRadius ?? DEFAULT_RADIUS.szRadius;
+		const { busRadius: busMax, szRadius: szMax } = radius;
 		return allEntries
 			.filter(
 				(entry) =>
@@ -305,7 +323,11 @@ const StationsTab = ({
 			<div className="results station-list" ref={listRef}>
 				{page === "nearMe" &&
 					(nearMeEntries.length === 0 ? (
-						<p className="empty-message">Ni postaj v bližini.</p>
+						<EmptyState icon={MapPinOff}>
+							{term
+								? "Ni postaj v bližini s tem imenom."
+								: "Ni postaj v bližini."}
+						</EmptyState>
 					) : (
 						<StationList entries={nearMeEntries} {...listProps} />
 					))}
@@ -313,13 +335,15 @@ const StationsTab = ({
 				{page === "all" && (
 					<>
 						{searchTerm.length < MIN_ALL_SEARCH_LENGTH && (
-							<p className="empty-message">
+							<EmptyState icon={Search}>
 								Vnesite vsaj 3 znake za iskanje.
-							</p>
+							</EmptyState>
 						)}
 						{searchTerm.length >= MIN_ALL_SEARCH_LENGTH &&
 							allSearchEntries.length === 0 && (
-								<p className="empty-message">Ni rezultatov.</p>
+								<EmptyState icon={SearchX}>
+									Ni rezultatov.
+								</EmptyState>
 							)}
 						{allSearchEntries.length > 0 && (
 							<StationList
@@ -332,10 +356,11 @@ const StationsTab = ({
 
 				{page === "liked" &&
 					(likedEntries.length === 0 ? (
-						<p className="empty-message">
-							Ni priljubljenih postaj. Kliknite na ❤️ za
-							dodajanje.
-						</p>
+						<EmptyState icon={HeartOff}>
+							{term
+								? "Ni rezultatov."
+								: "Ni priljubljenih postaj. Kliknite na ❤️ da dodate postajo med priljubljene."}
+						</EmptyState>
 					) : (
 						<StationList entries={likedEntries} {...listProps} />
 					))}

@@ -1,7 +1,18 @@
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
-import { Heart, RadioIcon } from "lucide-react";
+import {
+	BusIcon,
+	Clock,
+	Heart,
+	HeartOff,
+	RadioIcon,
+	Search,
+	SearchX,
+	SquareText,
+} from "lucide-react";
 import { fetchLppAllRoutes, formatPrecomputedArrival } from "../Api";
+import EmptyState from "../components/EmptyState";
 import SubTabs from "../components/SubTabs";
+import { usePrefetchOnIntent } from "../hooks/usePrefetchOnIntent";
 import { useSwipeTabs } from "../hooks/useSwipeTabs";
 import { useLikedList } from "../hooks/useLikedList";
 import {
@@ -14,12 +25,13 @@ import { isLppOperator, isSzOperator } from "../utils/operators";
 
 const SEARCH_DEBOUNCE_MS = 300;
 const LINE_TABS = [
-	["arrivals", "Prihodi", "BusIcon"],
-	["all", "Vse", "SquareText"],
-	["liked", "Shranjene", "Heart"],
+	["arrivals", "Prihodi", BusIcon],
+	["all", "Vse", SquareText],
+	["liked", "Shranjene", Heart],
 ];
 const LINE_TAB_IDS = LINE_TABS.map(([id]) => id);
 const ROW_GAP = 8;
+const MAX_STAGGER = 8; // zamik vstopa velja le za prvih nekaj vrstic
 
 const includesTerm = (value, term) =>
 	typeof value === "string" && value.toLowerCase().includes(term);
@@ -46,8 +58,8 @@ const formatDelay = (scheduledDeparture, actualDeparture) => {
 	if (Number.isNaN(scheduled.getTime()) || Number.isNaN(actual.getTime())) {
 		return "N/A";
 	}
-	// Negativna zamuda (prezgodaj) se je prej izpisala kot "--2 min".
-	return ` ${Math.round((actual - scheduled) / 60000)} min`;
+	const minutes = Math.round((actual - scheduled) / 60000);
+	return `${minutes > 0 ? "+" : ""}${minutes} min`;
 };
 
 const getEndpointName = (endpoint) => {
@@ -82,51 +94,62 @@ const onActivateKey = (handler) => (event) => {
 	}
 };
 
-const RouteItem = memo(({ item, isLiked, onToggleLike, onClick }) => {
-	const open = () => onClick(item);
-	return (
-		<li
-			className="route-item"
-			role="button"
-			tabIndex={0}
-			onClick={open}
-			onKeyDown={onActivateKey(open)}
-			style={{ "--operator-color": bgColorMap(item) }}>
-			<div className="left">
-				<span className="line-badge">
-					{item.lineNumber ??
-						item.routeName ??
-						item.routeShortName ??
-						item.tripShort ??
-						item.tripId?.slice(5) ??
-						"?"}
-				</span>
-				<h3>{getRouteDisplayName(item)}</h3>
-			</div>
-			<button
-				type="button"
-				className={`like-btn ${isLiked ? "liked" : ""}`}
-				onClick={(event) => onToggleLike(item, event)}
-				onKeyDown={(event) => event.stopPropagation()}
-				aria-pressed={isLiked}
-				aria-label={
-					isLiked
-						? "Odstrani iz priljubljenih"
-						: "Dodaj med priljubljene"
-				}>
-				<Heart size={20} fill={isLiked ? "currentColor" : "none"} />
-			</button>
-		</li>
-	);
-});
+const RouteItem = memo(
+	({ item, index = 0, isLiked, onToggleLike, onClick, onPrefetch }) => {
+		const open = () => onClick(item);
+		const intent = usePrefetchOnIntent(() => onPrefetch?.(item));
+		return (
+			<li
+				className="route-item"
+				role="button"
+				tabIndex={0}
+				{...intent}
+				onClick={open}
+				onKeyDown={onActivateKey(open)}
+				style={{
+					"--operator-color": bgColorMap(item),
+					"--i": Math.min(index, MAX_STAGGER),
+				}}>
+				<div className="left">
+					<span className="line-badge">
+						{item.lineNumber ??
+							item.routeName ??
+							item.routeShortName ??
+							item.tripShort ??
+							item.tripId?.slice(5) ??
+							"?"}
+					</span>
+					<h3>{getRouteDisplayName(item)}</h3>
+				</div>
+				<button
+					type="button"
+					className={`like-btn ${isLiked ? "liked" : ""}`}
+					onClick={(event) => onToggleLike(item, event)}
+					onKeyDown={(event) => event.stopPropagation()}
+					aria-pressed={isLiked}
+					aria-label={
+						isLiked
+							? "Odstrani iz priljubljenih"
+							: "Dodaj med priljubljene"
+					}>
+					<Heart size={20} fill={isLiked ? "currentColor" : "none"} />
+				</button>
+			</li>
+		);
+	},
+);
 
-const ArrivalItem = memo(({ arrival, onRouteClick }) => {
+const ArrivalItem = memo(({ arrival, onRouteClick, onPrefetch }) => {
 	const open = () => onRouteClick(arrival, arrival.type);
+	const intent = usePrefetchOnIntent(() =>
+		onPrefetch?.(arrival, arrival.type),
+	);
 	return (
 		<div
 			className="arrival-item"
 			role="button"
 			tabIndex={0}
+			{...intent}
 			onClick={open}
 			onKeyDown={onActivateKey(open)}
 			style={{ "--operator-color": bgColorMap(arrival) }}>
@@ -141,17 +164,16 @@ const ArrivalItem = memo(({ arrival, onRouteClick }) => {
 					<h4>{arrival.operatorName}</h4>
 				</div>
 			</div>
-            <div className="right">
-                {arrival.realTime ? (
-                    <>
-                        <RadioIcon size={16} />{" "}
-                    </>
-                ) : null}
-			<p className="arrival-item__eta">
-				{formatPrecomputedArrival(arrival)}
-			</p></div>
+			<div className="right">
+				{arrival.realTime && (
+					<RadioIcon size={16} aria-label="V živo" role="img" />
+				)}
+				<p className="arrival-item__eta">
+					{formatPrecomputedArrival(arrival)}
+				</p>
+			</div>
 			{arrival.type === "SZ" && arrival.realTime && (
-				<p>
+				<p className="arrival-item__delay">
 					Zamuda:
 					<br />
 					{formatDelay(
@@ -164,8 +186,14 @@ const ArrivalItem = memo(({ arrival, onRouteClick }) => {
 	);
 });
 
-const ArrivalRow = memo(({ children }) => (
-	<div style={{ paddingBottom: ROW_GAP }}>{children}</div>
+const ArrivalRow = memo(({ index = 0, children }) => (
+	<div
+		style={{
+			paddingBottom: ROW_GAP,
+			"--i": Math.min(index, MAX_STAGGER),
+		}}>
+		{children}
+	</div>
 ));
 
 const SkeletonArrivalItem = memo(() => (
@@ -493,13 +521,17 @@ const LinesTab = ({
 								</ArrivalRow>
 							))}
 						{!arrivalsLoading && allArrivals.length === 0 && (
-							<p className="empty-message">
-								Ni prihodov na tej postaji.
-							</p>
+							<EmptyState icon={Clock}>
+								{term
+									? "Ni prihodov za to iskanje."
+									: "Ni prihodov na tej postaji."}
+							</EmptyState>
 						)}
 						{!arrivalsLoading &&
 							allArrivals.map((arrival, index) => (
-								<ArrivalRow key={arrivalKeys[index]}>
+								<ArrivalRow
+									key={arrivalKeys[index]}
+									index={index}>
 									<ArrivalItem
 										arrival={arrival}
 										onRouteClick={handleRouteClick}
@@ -512,18 +544,21 @@ const LinesTab = ({
 				{page === "all" && (
 					<>
 						{searchTerm.length < 1 && (
-							<p className="empty-message">
+							<EmptyState icon={Search}>
 								Vnesite številko linije ali ime.
-							</p>
+							</EmptyState>
 						)}
 						{searchTerm.length >= 1 &&
 							filteredAllRoutes.length === 0 && (
-								<p className="empty-message">Ni rezultatov.</p>
+								<EmptyState icon={SearchX}>
+									Ni rezultatov.
+								</EmptyState>
 							)}
 						<ul className="route-list">
 							{filteredAllRoutes.map((route, index) => (
 								<RouteItem
 									key={getRouteId(route) ?? index}
+									index={index}
 									item={route}
 									isLiked={isRouteLiked(route)}
 									onToggleLike={toggleLikeRoute}
@@ -537,15 +572,17 @@ const LinesTab = ({
 				{page === "liked" && (
 					<>
 						{resolvedLikedRoutes.length === 0 && (
-							<p className="empty-message">
-								Ni priljubljenih linij. Kliknite na ❤️ za
-								dodajanje.
-							</p>
+							<EmptyState icon={HeartOff}>
+								{term
+									? "Ni rezultatov."
+									: "Ni priljubljenih linij. Tapnite srček za dodajanje."}
+							</EmptyState>
 						)}
 						<ul className="route-list">
 							{resolvedLikedRoutes.map((route, index) => (
 								<RouteItem
 									key={getRouteId(route) ?? index}
+									index={index}
 									item={route}
 									isLiked
 									onToggleLike={toggleLikeRoute}

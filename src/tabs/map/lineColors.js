@@ -7,7 +7,10 @@ const LINE_ICON_PREFIX = "lpp-line:";
 const MARPROM_LINE_ICON_PREFIX = "marprom-line:";
 export const MARPROM_LINE_COLOR = "#f44336";
 
-const normalize = (line) => String(line ?? "").trim().toUpperCase();
+const normalize = (line) =>
+	String(line ?? "")
+		.trim()
+		.toUpperCase();
 
 /** Barva LPP linije ali null, če je ni v colors.json. */
 export function getLppLineColor(lineNumber) {
@@ -55,7 +58,14 @@ function drawLineIcon(lineNumber, color) {
 	ctx.fill();
 
 	const text = normalize(lineNumber);
-	const fontSize = text.length <= 1 ? 80 : text.length === 2 ? 70 : text.length === 3 ? 54 : 44;
+	const fontSize =
+		text.length <= 1
+			? 80
+			: text.length === 2
+				? 70
+				: text.length === 3
+					? 54
+					: 44;
 	ctx.font = `700 ${fontSize}px "Helvetica Neue", Arial, sans-serif`;
 	ctx.textAlign = "center";
 	ctx.textBaseline = "middle";
@@ -64,21 +74,22 @@ function drawLineIcon(lineNumber, color) {
 	return ctx.getImageData(0, 0, SIZE, SIZE);
 }
 
-/** Ob manjkajoči sliki "lpp-line:<št>" jo ustvari (po menjavi sloga se ponovi). */
+/** Ob manjkajoči sliki "lpp-line:<št>" / "marprom-line:<št>" jo ustvari (po menjavi sloga se ponovi). */
 export function registerLineIconGenerator(map) {
-	map.on("styleimagemissing", (event) => {
-		const id = event.id;
-		if (!id?.startsWith(LINE_ICON_PREFIX) || map.hasImage(id)) return;
-		const line = id.slice(LINE_ICON_PREFIX.length);
-		const color = getLppLineColor(line) ?? DEFAULT_LINE_COLOR;
+	map.on("styleimagemissing", ({ id }) => {
+		if (!id || map.hasImage(id)) return;
+
+		let line;
+		let color;
+		if (id.startsWith(LINE_ICON_PREFIX)) {
+			line = id.slice(LINE_ICON_PREFIX.length);
+			color = getLppLineColor(line) ?? DEFAULT_LINE_COLOR;
+		} else if (id.startsWith(MARPROM_LINE_ICON_PREFIX)) {
+			line = id.slice(MARPROM_LINE_ICON_PREFIX.length);
+			color = MARPROM_LINE_COLOR;
+		} else {
+			return;
+		}
 		map.addImage(id, drawLineIcon(line, color), { pixelRatio: 1 });
-	});
-	map.on("styleimagemissing", (event) => {
-		const id = event.id;
-		if (!id?.startsWith(MARPROM_LINE_ICON_PREFIX) || map.hasImage(id)) return;
-		const line = id.slice(MARPROM_LINE_ICON_PREFIX.length);
-		map.addImage(id, drawLineIcon(line, MARPROM_LINE_COLOR), {
-			pixelRatio: 1,
-		});
 	});
 }

@@ -1,4 +1,12 @@
-import { memo, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+	memo,
+	useDeferredValue,
+	useEffect,
+	useId,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { BusFrontIcon, SearchIcon, TrainFrontIcon, XIcon } from "lucide-react";
 
 import { buildSearchIndex, searchItems } from "./search";
@@ -31,7 +39,12 @@ const MapSearch = memo(function MapSearch({
 	const index = useMemo(
 		() =>
 			hasQuery
-				? buildSearchIndex({ gpsPositions, trains, busOperators, visibility })
+				? buildSearchIndex({
+						gpsPositions,
+						trains,
+						busOperators,
+						visibility,
+					})
 				: [],
 		[hasQuery, gpsPositions, trains, busOperators, visibility],
 	);
@@ -41,6 +54,13 @@ const MapSearch = memo(function MapSearch({
 	);
 
 	useEffect(() => setHighlighted(0), [deferredQuery]);
+
+	// Z navigacijo s tipkami mora označen zadetek ostati viden.
+	useEffect(() => {
+		document
+			.getElementById(`${listId}-${highlighted}`)
+			?.scrollIntoView({ block: "nearest" });
+	}, [highlighted, listId]);
 
 	// Klik zunaj zapre seznam.
 	useEffect(() => {
@@ -87,6 +107,11 @@ const MapSearch = memo(function MapSearch({
 					role="combobox"
 					aria-expanded={showPanel}
 					aria-controls={listId}
+					aria-activedescendant={
+						showPanel && results[highlighted]
+							? `${listId}-${highlighted}`
+							: undefined
+					}
 					aria-label="Iskanje linij, vozil in vlakov"
 					placeholder="Išči linijo, registrsko, vlak..."
 					autoComplete="off"
@@ -125,6 +150,7 @@ const MapSearch = memo(function MapSearch({
 						results.map((item, i) => (
 							<li
 								key={item.id}
+								id={`${listId}-${i}`}
 								role="option"
 								aria-selected={i === highlighted}
 								className={
@@ -140,13 +166,21 @@ const MapSearch = memo(function MapSearch({
 										background: `var(--${item.brand}-color, var(--default-color))`,
 									}}>
 									{item.kind === "train" ? (
-										<TrainFrontIcon size={16} aria-hidden="true" />
+										<TrainFrontIcon
+											size={16}
+											aria-hidden="true"
+										/>
 									) : (
-										<BusFrontIcon size={16} aria-hidden="true" />
+										<BusFrontIcon
+											size={16}
+											aria-hidden="true"
+										/>
 									)}
 								</span>
 								<span className="map-search__text">
-									<span className="map-search__title">{item.title}</span>
+									<span className="map-search__title">
+										{item.title}
+									</span>
 									{item.subtitle && (
 										<span className="map-search__subtitle">
 											{item.subtitle}

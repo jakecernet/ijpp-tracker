@@ -1,4 +1,8 @@
 .dark {
+	color-scheme: dark;
+	--nav-glass: rgba(29, 29, 29, 0.938);
+	--hairline: rgba(255, 255, 255, 0.08);
+	--card-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 	--bg-solid: #000000;
 	--nav-bg: rgba(29, 29, 29, 0.98);
 	--nav-bg-mid: rgb(42, 42, 42);
@@ -28,6 +32,10 @@
 }
 
 .light {
+	color-scheme: light;
+	--nav-glass: rgba(255, 255, 255, 0.8);
+	--hairline: rgba(0, 0, 0, 0.07);
+	--card-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 	--bg-solid: #e4e4e4;
 	--nav-bg: rgba(255, 255, 255, 0.97);
 	--nav-bg-mid: rgb(226, 226, 226);
@@ -67,21 +75,16 @@
 	--default-color: #80808081;
 	--transition-speed: 0.2s;
 	--transition-ease: cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-* {
-	margin: 0;
-	padding: 0;
-	box-sizing: border-box;
-	-webkit-tap-highlight-color: transparent;
+	--ease-out: cubic-bezier(0.32, 0.72, 0, 1);
+	/* Prostor, ki ga zaseda plavajoča navigacija (+ varno območje naprave). */
+	--nav-space: calc(80px + env(safe-area-inset-bottom, 0px));
+	--accent-soft: color-mix(in srgb, var(--active-color) 8%, transparent);
+	--accent-ring: color-mix(in srgb, var(--active-color) 30%, transparent);
+	--skeleton-a: color-mix(in srgb, var(--text-color) 7%, transparent);
+	--skeleton-b: color-mix(in srgb, var(--text-color) 15%, transparent);
 }
 
 *:focus-visible {
-	outline: 2px solid var(--active-color);
-	outline-offset: 2px;
-}
-
-button:focus-visible {
 	outline: 2px solid var(--active-color);
 	outline-offset: 2px;
 }
@@ -100,6 +103,7 @@ body {
 	transition:
 		background-color var(--transition-speed) var(--transition-ease),
 		color var(--transition-speed) var(--transition-ease);
+	overscroll-behavior: none;
 }
 
 html {
@@ -115,7 +119,7 @@ html {
 
 	nav {
 		position: fixed;
-		bottom: 10px;
+		bottom: calc(10px + env(safe-area-inset-bottom, 0px));
 		left: 12px;
 		right: 12px;
 		width: auto;
@@ -129,8 +133,17 @@ html {
 		background: var(--nav-bg);
 		height: 65px;
 		border-radius: 999px;
-		box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+		border: 1px solid var(--hairline);
+		box-shadow: 0 8px 28px rgba(0, 0, 0, 0.32);
 		z-index: 10;
+		user-select: none;
+		-webkit-user-select: none;
+
+		@supports (backdrop-filter: blur(1px)) {
+			background: var(--nav-glass);
+			-webkit-backdrop-filter: blur(16px) saturate(1.5);
+			backdrop-filter: blur(16px) saturate(1.5);
+		}
 
 		.nav-indicator {
 			position: absolute;
@@ -205,8 +218,6 @@ html {
 			align-items: center;
 			justify-content: center;
 			height: 100%;
-			font-size: 14px;
-			color: #94a3b8;
 		}
 
 		.persistent-map {
@@ -245,21 +256,28 @@ html {
 				position: absolute;
 				left: 10px;
 				right: 10px;
-				bottom: 0;
+				bottom: var(--nav-space);
 				z-index: 9;
 				display: flex;
 				flex-direction: column;
-				transform: translateY(100%);
-				transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+				transform: translateY(calc(100% + var(--nav-space)));
+				visibility: hidden;
+				transition:
+					transform 0.38s var(--ease-out),
+					visibility 0s linear 0.38s;
 				background: var(--nav-bg);
+				border: 1px solid var(--hairline);
+				box-shadow: 0 -6px 32px rgba(0, 0, 0, 0.28);
 				will-change: transform;
 				backface-visibility: hidden;
-				border-radius: 20px;
+				border-radius: 22px;
 			}
 
 			.route-drawer--open {
-				transform: translateY(0);
-				bottom: 80px;
+				visibility: visible;
+				transition:
+					transform 0.38s var(--ease-out),
+					visibility 0s;
 			}
 
 			.route-drawer__header {
@@ -284,16 +302,21 @@ html {
 				color: var(--text-color);
 				font-size: 22px;
 				line-height: 1;
-				padding: 4px 8px;
+				width: 32px;
+				height: 32px;
+				display: grid;
+				place-items: center;
+				border-radius: 50%;
 				cursor: pointer;
 				touch-action: manipulation;
-			}
-
-			.route-drawer__close:hover {
-				background: var(--button-bg);
-				border-radius: 8px;
 				transition: background var(--transition-speed)
 					var(--transition-ease);
+			}
+
+			@media (hover: hover) {
+				.route-drawer__close:hover {
+					background: var(--accent-soft);
+				}
 			}
 
 			.route-drawer__close:active {
@@ -309,8 +332,8 @@ html {
 				top: 18px;
 				left: 50%;
 				transform: translateX(-50%);
-				width: 44px;
-				height: 5px;
+				width: 40px;
+				height: 4px;
 				border-radius: 999px;
 				background: var(--selector-border);
 			}
@@ -353,18 +376,22 @@ html {
 				padding: 0;
 				border-radius: 8px;
 				background: var(--card-background);
-				box-shadow: inset 3px 0 0 var(--operator-color, transparent);
+				box-shadow:
+					inset 3px 0 0 var(--operator-color, transparent),
+					var(--card-shadow);
 				color: var(--text-color);
 				cursor: pointer;
 				touch-action: manipulation;
-				animation: slideIn 0.3s var(--transition-ease);
-				animation-fill-mode: both;
+				animation: slideIn 0.32s var(--ease-out) both;
+				animation-delay: calc(var(--i, 0) * 28ms);
 				transition:
 					background var(--transition-speed) var(--transition-ease),
 					transform 0.1s var(--transition-ease);
 
-				&:hover {
-					background: var(--hover-bg);
+				@media (hover: hover) {
+					&:hover {
+						background: var(--hover-bg);
+					}
 				}
 
 				&:active {
@@ -411,7 +438,10 @@ html {
 				padding: 10px;
 				background: var(--button-bg);
 				color: var(--text-color);
-				transition: all var(--transition-speed) var(--transition-ease);
+				box-shadow: inset 0 0 0 1px var(--hairline);
+				transition:
+					background var(--transition-speed) var(--transition-ease),
+					box-shadow var(--transition-speed) var(--transition-ease);
 				margin: 10px;
 
 				&::placeholder {
@@ -420,6 +450,7 @@ html {
 
 				&:focus {
 					background: var(--input-focus);
+					box-shadow: inset 0 0 0 1.5px var(--active-color);
 				}
 			}
 
@@ -429,7 +460,7 @@ html {
 				align-items: center;
 				justify-content: space-around;
 				margin: 0 10px;
-                gap: 8px;
+				gap: 8px;
 
 				button {
 					display: flex;
@@ -439,18 +470,27 @@ html {
 					gap: 8px;
 					padding: 10px;
 					color: var(--hover-color);
-					border: 1px solid transparent;
-					transition: all var(--transition-speed)
-						var(--transition-ease);
+					border: 1px solid var(--hairline);
+					transition:
+						color var(--transition-speed) var(--transition-ease),
+						background var(--transition-speed)
+							var(--transition-ease),
+						border-color var(--transition-speed)
+							var(--transition-ease),
+						transform 0.1s var(--transition-ease);
 					border-radius: 10px;
+					user-select: none;
+					-webkit-user-select: none;
 					cursor: pointer;
 					background: var(--button-bg);
 					outline: none;
-                    width: 100%;
+					width: 100%;
 				}
 
-				button:hover {
-					color: var(--active-color);
+				@media (hover: hover) {
+					button:hover {
+						color: var(--active-color);
+					}
 				}
 
 				button:active {
@@ -459,6 +499,7 @@ html {
 
 				button.active {
 					color: var(--active-color);
+					background: var(--accent-soft);
 				}
 			}
 
@@ -487,7 +528,7 @@ html {
 			}
 
 			.arrival-list {
-				padding-bottom: 65px;
+				padding-bottom: var(--nav-space);
 
 				.arrival-item {
 					display: grid;
@@ -497,19 +538,23 @@ html {
 					padding: 10px;
 					border-radius: 8px;
 					background: var(--card-background);
-					box-shadow: inset 3px 0 0 var(--operator-color, transparent);
+					box-shadow:
+						inset 3px 0 0 var(--operator-color, transparent),
+						var(--card-shadow);
 					color: var(--text-color);
 					cursor: pointer;
 					touch-action: manipulation;
-					animation: slideIn 0.3s var(--transition-ease);
-					animation-fill-mode: both;
+					animation: slideIn 0.32s var(--ease-out) both;
+					animation-delay: calc(var(--i, 0) * 28ms);
 					transition:
 						background var(--transition-speed)
 							var(--transition-ease),
 						transform 0.1s var(--transition-ease);
 
-					&:hover {
-						background: var(--hover-bg);
+					@media (hover: hover) {
+						&:hover {
+							background: var(--hover-bg);
+						}
 					}
 
 					&:active {
@@ -530,6 +575,12 @@ html {
 						.lucide-radio {
 							animation: blink 2s ease-in-out infinite;
 						}
+					}
+
+					.arrival-item__delay {
+						font-size: 0.8em;
+						color: var(--hover-color);
+						line-height: 1.3;
 					}
 
 					.arrival-item__eta {
@@ -577,8 +628,14 @@ html {
 
 				.skeleton-circle,
 				.skeleton-text {
-					background: var(--selector-border);
-					animation: pulse 1.5s ease-in-out infinite;
+					background: linear-gradient(
+						90deg,
+						var(--skeleton-a) 25%,
+						var(--skeleton-b) 50%,
+						var(--skeleton-a) 75%
+					);
+					background-size: 200% 100%;
+					animation: shimmer 1.4s linear infinite;
 				}
 
 				.skeleton-circle {
@@ -626,9 +683,8 @@ html {
 					box-sizing: border-box;
 					height: 100%;
 					touch-action: manipulation;
-					animation: slideIn 0.3s var(--transition-ease);
-					animation-fill-mode: both;
 					background: var(--card-background);
+					box-shadow: var(--card-shadow);
 					border-radius: 8px;
 
 					.station-content {
@@ -701,8 +757,10 @@ html {
 						}
 					}
 
-					&:hover {
-						background: var(--hover-bg);
+					@media (hover: hover) {
+						&:hover {
+							background: var(--hover-bg);
+						}
 					}
 
 					&:active {
@@ -719,16 +777,36 @@ html {
 				min-height: 0;
 				margin: 10px;
 
-				.empty-message {
+				.empty-state {
+					display: flex;
+					flex-direction: column;
+					align-items: center;
+					gap: 12px;
+					padding: 48px 24px;
 					text-align: center;
 					color: var(--hover-color);
-					padding: 40px 20px;
+					animation: fadeIn 0.3s var(--transition-ease) both;
+
+					.empty-state__icon {
+						display: grid;
+						place-items: center;
+						width: 64px;
+						height: 64px;
+						border-radius: 50%;
+						background: var(--accent-soft);
+						color: var(--active-color);
+					}
+
+					p {
+						max-width: 28ch;
+						line-height: 1.4;
+					}
 				}
 
 				.route-list {
 					list-style: none;
 					padding-top: 10px;
-					padding-bottom: 80px;
+					padding-bottom: var(--nav-space);
 				}
 			}
 
@@ -745,16 +823,21 @@ html {
 				padding: 8px;
 				cursor: pointer;
 				color: var(--hover-color);
-				transition: all var(--transition-speed) var(--transition-ease);
+				transition:
+					color var(--transition-speed) var(--transition-ease),
+					background var(--transition-speed) var(--transition-ease),
+					transform 0.15s var(--ease-out);
 				border-radius: 50%;
 				display: flex;
 				align-items: center;
 				justify-content: center;
 				height: fit-content;
 
-				&:hover {
-					color: #ef4444;
-					background: rgba(239, 68, 68, 0.1);
+				@media (hover: hover) {
+					&:hover {
+						color: #ef4444;
+						background: rgba(239, 68, 68, 0.1);
+					}
 				}
 
 				&:active {
@@ -763,6 +846,10 @@ html {
 
 				&.liked {
 					color: #ef4444;
+				}
+
+				&.liked:active {
+					transform: scale(1.2);
 				}
 			}
 		}
@@ -826,8 +913,10 @@ html {
 							white-space: pre-line;
 						}
 
-						&:hover {
-							background: var(--hover-bg);
+						@media (hover: hover) {
+							&:hover {
+								background: var(--hover-bg);
+							}
 						}
 
 						&:active {
@@ -897,7 +986,7 @@ html {
 							width: 18px;
 							height: 18px;
 							background: var(--active-color);
-							box-shadow: 0 0 0 4px rgba(96, 165, 250, 0.25);
+							box-shadow: 0 0 0 4px var(--accent-ring);
 							animation: currentStopPulse 1.6s ease-in-out
 								infinite;
 						}
@@ -916,7 +1005,7 @@ html {
 							height: 11px;
 							border-radius: 50%;
 							background: var(--active-color);
-							box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.2);
+							box-shadow: 0 0 0 2px var(--accent-ring);
 							animation: busDotPulse 2.4s ease-in-out infinite;
 						}
 					}
@@ -934,7 +1023,7 @@ html {
 				overflow-y: auto;
 				-webkit-overflow-scrolling: touch;
 				overscroll-behavior: contain;
-				padding-bottom: 90px;
+				padding-bottom: var(--nav-space);
 				color: var(--text-color);
 
 				h2 {
@@ -990,8 +1079,10 @@ html {
 								var(--transition-ease),
 							transform 0.1s var(--transition-ease);
 
-						&:hover {
-							background: var(--hover-bg);
+						@media (hover: hover) {
+							&:hover {
+								background: var(--hover-bg);
+							}
 						}
 
 						&:active {
@@ -1110,11 +1201,17 @@ html {
 							color: var(--hover-color);
 							cursor: pointer;
 							touch-action: manipulation;
-							transition: all var(--transition-speed)
-								var(--transition-ease);
+							transition:
+								color var(--transition-speed)
+									var(--transition-ease),
+								opacity var(--transition-speed)
+									var(--transition-ease),
+								transform 0.1s var(--transition-ease);
 
-							&:hover:not(:disabled) {
-								color: var(--active-color);
+							@media (hover: hover) {
+								&:hover:not(:disabled) {
+									color: var(--active-color);
+								}
 							}
 
 							&:active:not(:disabled) {
@@ -1179,13 +1276,36 @@ html {
 	color: var(--text-color) !important;
 	max-width: none;
 	width: fit-content;
-	border-radius: 8px !important;
-	animation: popupSlideIn 0.2s var(--transition-ease);
+	padding: 14px !important;
+	border-radius: 14px !important;
+	box-shadow: 0 8px 28px rgba(0, 0, 0, 0.3) !important;
+	animation: popupSlideIn 0.22s var(--ease-out);
 }
 
-.maplibregl-popup-tip {
-	border-top-color: var(--popup-bg) !important;
+.maplibregl-popup-anchor-top .maplibregl-popup-tip,
+.maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
+.maplibregl-popup-anchor-top-right .maplibregl-popup-tip {
 	border-bottom-color: var(--popup-bg) !important;
+}
+
+.maplibregl-popup-anchor-bottom .maplibregl-popup-tip,
+.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,
+.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip {
+	border-top-color: var(--popup-bg) !important;
+}
+
+.maplibregl-popup-anchor-left .maplibregl-popup-tip {
+	border-right-color: var(--popup-bg) !important;
+}
+
+.maplibregl-popup-anchor-right .maplibregl-popup-tip {
+	border-left-color: var(--popup-bg) !important;
+}
+
+/* Krmilniki zemljevida: enak zaobljen jezik kot ostalo. */
+.maplibregl-ctrl-group {
+	border-radius: 6px !important;
+	box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25) !important;
 }
 
 .maplibregl-popup-content h3 {
@@ -1197,24 +1317,35 @@ html {
 	gap: 6px;
 
 	img {
-		filter: invert(1);
+		opacity: 0.85;
 	}
+}
+
+.dark .maplibregl-popup-content h3 img {
+	filter: invert(1);
 }
 
 .maplibregl-popup-content button,
 .maplibregl-popup-content .popup-button {
-	background: rgba(96, 165, 250, 0.15);
+	background: var(--accent-soft);
 	color: var(--active-color);
 	border: 1px solid transparent;
-	padding: 8px 10px;
-	border-radius: 8px;
+	padding: 8px 12px;
+	border-radius: 10px;
 	font-size: 12px;
+	font-weight: 600;
 	cursor: pointer;
-	transition: all var(--transition-speed) var(--transition-ease);
+	touch-action: manipulation;
+	transition:
+		background var(--transition-speed) var(--transition-ease),
+		border-color var(--transition-speed) var(--transition-ease),
+		transform 0.1s var(--transition-ease);
 
-	&:hover {
-		background: rgba(96, 165, 250, 0.25);
-		border-color: var(--active-color);
+	@media (hover: hover) {
+		&:hover {
+			background: var(--accent-ring);
+			border-color: var(--active-color);
+		}
 	}
 
 	&:active {
@@ -1310,39 +1441,38 @@ html {
 	}
 }
 
-@keyframes pulse {
-	0%,
-	100% {
-		opacity: 0.6;
+@keyframes shimmer {
+	from {
+		background-position: 200% 0;
 	}
-	50% {
-		opacity: 0.3;
+	to {
+		background-position: -200% 0;
 	}
 }
 
 @keyframes currentStopPulse {
 	0%,
 	100% {
-		box-shadow: 0 0 0 4px rgba(96, 165, 250, 0.25);
+		box-shadow: 0 0 0 4px var(--accent-ring);
 	}
 	50% {
-		box-shadow: 0 0 0 7px rgba(96, 165, 250, 0.12);
+		box-shadow: 0 0 0 7px var(--accent-soft);
 	}
 }
 
 @keyframes busDotPulse {
 	0%,
 	100% {
-		box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.18);
+		box-shadow: 0 0 0 2px var(--accent-ring);
 	}
 	50% {
-		box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.1);
+		box-shadow: 0 0 0 3px var(--accent-soft);
 	}
 }
 
 .map-route-loading {
 	position: absolute;
-	bottom: 90px;
+	bottom: calc(var(--nav-space) + 10px);
 	left: 50%;
 	transform: translateX(-50%);
 	background: var(--nav-bg);
@@ -1359,16 +1489,22 @@ html {
 	pointer-events: none;
 	z-index: 8;
 	white-space: nowrap;
+}
 
-	.map-route-loading_spinner {
-		display: inline-block;
-		width: 14px;
-		height: 14px;
-		border: 2px solid var(--selector-border);
-		border-top-color: var(--active-color);
-		border-radius: 50%;
-		animation: map-spin 0.7s linear infinite;
-		flex-shrink: 0;
+.spinner {
+	display: inline-block;
+	width: 14px;
+	height: 14px;
+	border: 2px solid var(--selector-border);
+	border-top-color: var(--active-color);
+	border-radius: 50%;
+	animation: map-spin 0.7s linear infinite;
+	flex-shrink: 0;
+
+	&.spinner--lg {
+		width: 28px;
+		height: 28px;
+		border-width: 3px;
 	}
 }
 
@@ -1411,10 +1547,6 @@ html {
 
 .popup--train .popup-row {
 	margin: 6px 0 0;
-
-	.popup-row__label {
-		color: gray;
-	}
 }
 
 .popup-accessible {
@@ -1425,7 +1557,6 @@ html {
 .maplibregl-popup-content .popup-button--block {
 	width: 100%;
 	margin-top: 12px;
-	background: rgba(96, 165, 250, 0.15);
 }
 
 .popup-badges {
@@ -1500,7 +1631,13 @@ html {
 		background: var(--nav-bg);
 		border: 1px solid var(--selector-border);
 		border-radius: 23px;
-		box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+		box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+
+		@supports (backdrop-filter: blur(1px)) {
+			background: var(--nav-glass);
+			-webkit-backdrop-filter: blur(14px) saturate(1.4);
+			backdrop-filter: blur(14px) saturate(1.4);
+		}
 		color: var(--hover-color);
 		transition: border-color var(--transition-speed) var(--transition-ease);
 
@@ -1534,8 +1671,10 @@ html {
 		background: transparent;
 		color: var(--hover-color);
 
-		&:hover {
-			background: var(--hover-bg);
+		@media (hover: hover) {
+			&:hover {
+				background: var(--hover-bg);
+			}
 		}
 	}
 
@@ -1628,4 +1767,14 @@ html {
 
 .map-container .maplibregl-ctrl-top-right {
 	top: 56px;
+}
+
+/* Virtualiziran seznam postaj konča nad plavajočo navigacijo (sicer bi bila zadnja vrstica nedosegljiva). */
+.container .content .insideDiv .results.station-list {
+	margin-bottom: var(--nav-space);
+}
+
+.maplibregl-ctrl-bottom-right,
+.maplibregl-ctrl-bottom-left {
+	margin-bottom: var(--nav-space);
 }

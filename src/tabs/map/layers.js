@@ -27,9 +27,8 @@ function brandColorExpr(part) {
 }
 
 // Izrazi za barvo črte/krogov (obroba = temnejši odtenek).
-export const BRAND_COLOR_EXPR = brandColorExpr("stroke");
+const BRAND_COLOR_EXPR = brandColorExpr("stroke");
 const HALO_COLOR_EXPR = brandColorExpr("fill");
-const HALO_STROKE_EXPR = BRAND_COLOR_EXPR;
 
 const TRIP_LINE_WIDTH = [
 	"interpolate",
@@ -134,7 +133,7 @@ function registerHaloLayer(map, prefix) {
 			paint: {
 				"circle-color": HALO_COLOR_EXPR,
 				"circle-radius": HALO_RADIUS,
-				"circle-stroke-color": HALO_STROKE_EXPR,
+				"circle-stroke-color": BRAND_COLOR_EXPR,
 				"circle-stroke-width": 3,
 				"circle-opacity": 0.8,
 				"circle-stroke-opacity": 1,

@@ -21,7 +21,6 @@ import {
 } from "./map/geojson";
 import { registerMapInteractions } from "./map/interactions";
 import {
-	BRAND_COLOR_EXPR,
 	clearTripOverlay,
 	registerClusterInteractions,
 	setPrefixVisible,
@@ -47,14 +46,15 @@ const MAX_PIXEL_RATIO = 2; // 3x zasloni bi sicer risali ~2,25x več pikslov
 
 // Vlak v sekundi prevozi do ~40 m; pri nizkem zoomu je to manj kot piksel,
 // zato pozicij ne osvežujemo vsako sekundo.
-const trainTickMs = (zoom) => (zoom >= 11 ? 1000 : zoom >= 9 ? 3000 : 6000);
+const trainTickMs = (zoom) =>
+	zoom >= 13 ? 500 : zoom >= 11 ? 1000 : zoom >= 9 ? 3000 : 6000;
 
 const FIT_OPTIONS = {
 	padding: {
-		top: 60,
-		right: 60,
-		bottom: ROUTE_DRAWER_PEEK_HEIGHT + 60,
-		left: 60,
+		top: 90,
+		right: 50,
+		bottom: ROUTE_DRAWER_PEEK_HEIGHT + 80 + 50,
+		left: 50,
 	},
 	maxZoom: 15,
 	duration: 800,
@@ -71,18 +71,16 @@ async function setupMapContent(map, isCurrent) {
 	await ensureIcons(map, ICON_SOURCES);
 	if (!isCurrent()) return false;
 	setupSourcesAndLayers(map);
-	PROVIDER_PREFIXES.forEach((prefix) =>
-		setupTripOverlay(map, prefix, BRAND_COLOR_EXPR),
-	);
+	PROVIDER_PREFIXES.forEach((prefix) => setupTripOverlay(map, prefix));
 	return true;
 }
 
 /** Stabilen ključ izbrane vožnje (za odpiranje spodnjega lista). */
 function getVehicleKey(vehicle) {
 	if (!vehicle) return null;
-	if (vehicle.tripId != null) return String(vehicle.tripId);
+	if (vehicle.tripId) return String(vehicle.tripId);
 	return JSON.stringify([
-		vehicle.lineNumber ?? null,
+		vehicle.lineNumber || null,
 		vehicle.lineId ?? null,
 		vehicle.routeId ?? null,
 		vehicle.vehicleId ?? null,
@@ -121,6 +119,12 @@ const MapTab = memo(function MapTab({
 	const styleEpochRef = useRef(0);
 	const pendingFitRef = useRef(null);
 	const fittedKeyRef = useRef(null);
+
+	const [shownVehicle, setShownVehicle] = useState(selectedVehicle);
+	if (selectedVehicle && selectedVehicle !== shownVehicle) {
+		setShownVehicle(selectedVehicle);
+	}
+	const drawerVehicle = selectedVehicle ?? shownVehicle;
 
 	// --- Stanje izbrane poti (vse izpeljano iz selectedVehicle) ---------------
 
@@ -233,7 +237,7 @@ const MapTab = memo(function MapTab({
 					initialCenterRef.current[0],
 				],
 				zoom: DEFAULT_ZOOM,
-				attributionControl: true,
+				attributionControl: { compact: true },
 				minZoom: MIN_ZOOM,
 				maxZoom: 22,
 				renderWorldCopies: false,
@@ -505,7 +509,7 @@ const MapTab = memo(function MapTab({
 				)}
 				{routeLoading && (
 					<div className="map-route-loading" role="status">
-						<span className="map-route-loading_spinner" />
+						<span className="spinner" aria-hidden="true" />
 						Nalaganje poti...
 					</div>
 				)}
@@ -518,7 +522,9 @@ const MapTab = memo(function MapTab({
 					ref={sheet.ref}
 					style={sheet.style}
 					role="dialog"
-					aria-label="Pot">
+					aria-label="Pot"
+					aria-hidden={!isSheetOpen}
+					inert={!isSheetOpen}>
 					<div
 						className="route-drawer__header"
 						{...sheet.dragHandlers}>
@@ -536,9 +542,9 @@ const MapTab = memo(function MapTab({
 						</button>
 					</div>
 					<div className="route-drawer__content">
-						{selectedVehicle ? (
+						{drawerVehicle ? (
 							<RouteTab
-								selectedVehicle={selectedVehicle}
+								selectedVehicle={drawerVehicle}
 								gpsPositions={gpsPositions}
 								onSelectStation={onSelectStation}
 								dragHandlers={sheet.dragHandlers}

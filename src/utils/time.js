@@ -1,6 +1,6 @@
 const DAY_S = 24 * 3600;
 
-export const pad2 = (n) => String(n).padStart(2, "0");
+const pad2 = (n) => String(n).padStart(2, "0");
 
 /** Date | ISO niz → "HH:mm" (lokalni čas) ali "N/A". */
 export function formatHHmm(value) {
@@ -25,7 +25,7 @@ export function secondsToClock(seconds) {
 }
 
 /** "HH:MM[:SS]" (ure smejo biti ≥ 24) → sekunde od polnoči, ali null. */
-export function clockToSeconds(clock) {
+function clockToSeconds(clock) {
 	if (typeof clock !== "string") return null;
 	const m = /^(\d{1,3}):(\d{2})(?::(\d{2}))?$/.exec(clock);
 	if (!m) return null;
@@ -40,7 +40,11 @@ export function clockToSeconds(clock) {
 export function secondsToDate(seconds, now = new Date()) {
 	if (!Number.isFinite(seconds)) return null;
 	const at = (dayOffset) => {
-		const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayOffset);
+		const d = new Date(
+			now.getFullYear(),
+			now.getMonth(),
+			now.getDate() + dayOffset,
+		);
 		d.setSeconds(seconds);
 		return d;
 	};

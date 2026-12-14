@@ -13,7 +13,7 @@ import { decodePolylineOnce, encodePolyline } from "./polyline";
 const BASE =
 	"https://raw.githubusercontent.com/jakecernet/ijpp-json/refs/heads/main/";
 
-export const SOURCES = {
+const SOURCES = {
 	routes: `${BASE}routes.json`,
 	shapes: `${BASE}shapes-joined.json`,
 	busStops: `${BASE}unified_stops_with_gtfs.json`,

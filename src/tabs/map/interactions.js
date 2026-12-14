@@ -12,6 +12,13 @@ const TRIP_STOP_LAYERS = ["ijpp", "lpp", "sz"].map(
 	(prefix) => `${prefix}-trip-stops-points`,
 );
 const POPUP_ZOOM = 16;
+const CLICKABLE_LAYERS = [
+	"busStops-points",
+	"trainStops-points",
+	"trainPositions-points",
+	"buses-points",
+	...TRIP_STOP_LAYERS,
+];
 
 const parseJSON = (value) => {
 	if (typeof value !== "string") return value ?? null;
@@ -107,6 +114,8 @@ export function registerMapInteractions(map, getHandlers) {
 
 	// --- Postaje -----------------------------------------------------------
 
+	CLICKABLE_LAYERS.forEach((layerId) => setPointerCursor(map, layerId));
+
 	map.on("click", "busStops-points", (event) => {
 		const feature = event.features?.[0];
 		if (!feature) return;
@@ -174,7 +183,6 @@ export function registerMapInteractions(map, getHandlers) {
 		);
 		flyToPoint(event.lngLat);
 	});
-	setPointerCursor(map, "trainPositions-points");
 
 	/** Popup avtobusa (klik na označbo ali zadetek iskanja). */
 	function showBusPopup(props, lngLat) {
